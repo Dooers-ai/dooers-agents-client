@@ -10,6 +10,7 @@ import {
   STABLE_CONNECTION_MS,
 } from './helpers/connection-policy'
 import {
+  supportsChatConnectors,
   supportsChatContext,
   supportsFrontierFeatures,
   supportsThreadSearch,
@@ -18,6 +19,7 @@ import type { ServerToClient } from './protocol/frames'
 import type { WireC2S_ContentPart, WireSettingsItem } from './protocol/models'
 import type { AgentActions } from './store'
 import type {
+  ChatConnectors,
   ChatContext,
   DisplayContentPart,
   MemoryKind,
@@ -2089,25 +2091,18 @@ export class AgentClient {
     }
   }
 
-  private toWireChatContext(
-    chatContext: ChatContext | undefined
-  ):
-    | { llm_model?: string; reasoning_effort?: string; timezone?: string; locale?: string }
-    | undefined {
+  private toWireChatContext(chatContext: ChatContext | undefined): WireChatContext | undefined {
     const llmModel = chatContext?.llmModel?.trim()
     const reasoningEffort = chatContext?.reasoningEffort?.trim().toLowerCase()
     const timezone = chatContext?.timezone?.trim()
     const locale = chatContext?.locale?.trim()
-    const out: {
-      llm_model?: string
-      reasoning_effort?: string
-      timezone?: string
-      locale?: string
-    } = {}
+    const out: WireChatContext = {}
     if (llmModel) out.llm_model = llmModel
     if (reasoningEffort) out.reasoning_effort = reasoningEffort
     if (timezone) out.timezone = timezone
     if (locale) out.locale = locale
+    const connectors = wireConnectors(chatContext?.connectors)
+    if (connectors && supportsChatConnectors(this.serverVersion)) out.connectors = connectors
     return Object.keys(out).length > 0 ? out : undefined
   }
 
@@ -2139,4 +2134,24 @@ export class AgentClient {
       return { ...artifact, url: `${base}${artifact.url}` }
     })
   }
+}
+
+interface WireChatContext {
+  llm_model?: string
+  reasoning_effort?: string
+  timezone?: string
+  locale?: string
+  connectors?: { off: string[]; use: string[] }
+}
+
+/** Clean, unique slugs; ``undefined`` when there is nothing to send. */
+function wireConnectors(
+  connectors: ChatConnectors | undefined
+): { off: string[]; use: string[] } | undefined {
+  const clean = (slugs: string[] | undefined) => [
+    ...new Set((slugs ?? []).map((slug) => slug?.trim()).filter((slug): slug is string => !!slug)),
+  ]
+  const off = clean(connectors?.off)
+  const use = clean(connectors?.use)
+  return off.length || use.length ? { off, use } : undefined
 }

@@ -4,6 +4,9 @@ export const THREAD_ARTIFACTS_MIN_SERVER_VERSION = '0.17.1'
 /** Minimum agents-server semver for ``event.create`` ``chat_context``. */
 export const CHAT_CONTEXT_MIN_SERVER_VERSION = '0.19.0'
 
+/** Minimum agents-server semver that applies ``chat_context.connectors`` (off / use). */
+export const CHAT_CONNECTORS_MIN_SERVER_VERSION = '0.35.0'
+
 /** Minimum agents-server semver for thread access / participants / elevated view. */
 export const THREAD_ACCESS_MIN_SERVER_VERSION = '0.22.0'
 
@@ -51,6 +54,11 @@ export function supportsThreadArtifactsList(serverVersion: string | null | undef
 
 export function supportsChatContext(serverVersion: string | null | undefined): boolean {
   return isServerAtLeast(serverVersion, CHAT_CONTEXT_MIN_SERVER_VERSION)
+}
+
+/** The server applies the person's connector switches (``chat_context.connectors``). */
+export function supportsChatConnectors(serverVersion: string | null | undefined): boolean {
+  return isServerAtLeast(serverVersion, CHAT_CONNECTORS_MIN_SERVER_VERSION)
 }
 
 export function supportsThreadAccess(serverVersion: string | null | undefined): boolean {

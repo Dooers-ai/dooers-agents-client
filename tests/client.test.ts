@@ -621,6 +621,48 @@ describe("AgentClient", () => {
     });
   });
 
+  async function connectedTo(version: string) {
+    const client = new AgentClient(callbacks);
+    client.connect("wss://test.com/ws", "w1");
+    await new Promise((r) => setTimeout(r, 10));
+    const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1] as MockWebSocket;
+    const connectId = JSON.parse(ws.sent[0] as string).id;
+    ws.receive({
+      id: "ack-1",
+      type: "ack",
+      payload: { ack_id: connectId, ok: true, server: { name: "dooers-agents-server", version } },
+    });
+    const created = () =>
+      ws.sent.map((s) => JSON.parse(s)).find((f: { type: string }) => f.type === "event.create");
+    return { client, created };
+  }
+
+  it("sends the connector switches to servers that apply them", async () => {
+    const { client, created } = await connectedTo("0.35.0");
+    void client
+      .sendMessage({
+        text: "oi",
+        threadId: "t1",
+        chatContext: { connectors: { off: [" gmail ", "gmail", ""], use: ["google_agenda"] } },
+      })
+      .catch(() => {});
+    expect(created().payload.chat_context.connectors).toEqual({ off: ["gmail"], use: ["google_agenda"] });
+  });
+
+  it("leaves the connector switches out for older servers and when empty", async () => {
+    const old = await connectedTo("0.34.0");
+    void old.client
+      .sendMessage({ text: "oi", threadId: "t1", chatContext: { connectors: { off: ["gmail"] } } })
+      .catch(() => {});
+    expect(old.created().payload.chat_context?.connectors).toBeUndefined();
+
+    const fresh = await connectedTo("0.35.0");
+    void fresh.client
+      .sendMessage({ text: "oi", threadId: "t1", chatContext: { connectors: { off: [], use: [] } } })
+      .catch(() => {});
+    expect(fresh.created().payload.chat_context?.connectors).toBeUndefined();
+  });
+
   it("sends analytics.subscribe and routes analytics.event", async () => {
     const client = new AgentClient(callbacks);
     client.connect("wss://test.com/ws", "w1");
