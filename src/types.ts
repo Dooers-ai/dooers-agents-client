@@ -44,6 +44,18 @@ export interface ChatContext {
   timezone?: string
   /** BCP 47 locale (``pt-BR``). ``sendMessage`` fills the browser's by default. */
   locale?: string
+  /**
+   * The person's connector switches for this conversation (connector slugs). ``off``: turned off,
+   * their tools are left out. ``use``: called with ``@`` in this message. Sent only to servers
+   * that apply them (``supportsChatConnectors``); send the conversation's switches on every turn.
+   */
+  connectors?: ChatConnectors
+}
+
+/** Connector slugs the person turned off, or called with ``@``, in the conversation. */
+export interface ChatConnectors {
+  off?: string[]
+  use?: string[]
 }
 
 /** Reserved settings field id: SELECT options are the chat model catalog. */
