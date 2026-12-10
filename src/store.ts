@@ -45,7 +45,7 @@ function mergeDisplayContentParts(
       out.push(n)
       continue
     }
-    if (n.type === 'image' || n.type === 'audio' || n.type === 'document') {
+    if (n.type === 'image' || n.type === 'audio' || n.type === 'document' || n.type === 'video') {
       const url = n.url ?? ('url' in p ? p.url : undefined)
       out.push({ ...p, ...n, ...(url ? { url } : {}) } as DisplayContentPart)
       continue

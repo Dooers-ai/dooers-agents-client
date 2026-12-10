@@ -1088,6 +1088,14 @@ export class AgentClient {
                 ...(p.mimeType ? { mimeType: p.mimeType } : {}),
                 ...(p.filename ? { filename: p.filename } : {}),
               }
+            case 'video':
+              return {
+                type: 'video',
+                ...(p.url ? { url: p.url } : {}),
+                ...(p.mimeType ? { mimeType: p.mimeType } : {}),
+                ...(p.filename ? { filename: p.filename } : {}),
+                ...(p.sizeBytes != null ? { sizeBytes: p.sizeBytes } : {}),
+              }
             default:
               return { type: 'text', text: '' }
           }
