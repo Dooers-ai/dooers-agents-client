@@ -112,6 +112,9 @@ export type {
   ThreadEvent,
   ThreadState,
   User,
+  VideoDisplayPart,
+  VideoPart,
+  VideoSendPart,
 } from './types'
 export {
   canEditMemory,

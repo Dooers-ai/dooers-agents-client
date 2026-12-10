@@ -34,7 +34,24 @@ export interface DocumentSendPart {
   url?: string
 }
 
-export type SendContentPart = TextSendPart | AudioSendPart | ImageSendPart | DocumentSendPart
+/** A video attachment. Only agents that accept ``video`` (agents-server 0.38.0+, opt-in) take it. */
+export interface VideoSendPart {
+  type: 'video'
+  refId: string
+  filename?: string
+  mimeType?: string
+  /** When the upload response included a URL (persisted attachment). */
+  url?: string
+  sizeBytes?: number
+  duration?: number
+}
+
+export type SendContentPart =
+  | TextSendPart
+  | AudioSendPart
+  | ImageSendPart
+  | DocumentSendPart
+  | VideoSendPart
 
 /** Per-turn execution hints sent on ``event.create`` as ``chat_context``. */
 export interface ChatContext {
@@ -98,17 +115,29 @@ export interface DocumentDisplayPart {
   refId?: string
 }
 
+export interface VideoDisplayPart {
+  type: 'video'
+  url?: string
+  filename?: string
+  mimeType?: string
+  sizeBytes?: number
+  duration?: number
+  refId?: string
+}
+
 export type DisplayContentPart =
   | TextDisplayPart
   | AudioDisplayPart
   | ImageDisplayPart
   | DocumentDisplayPart
+  | VideoDisplayPart
 
 // Backward-compatible aliases
 export type ContentPart = SendContentPart
 export type TextPart = TextSendPart
 export type ImagePart = ImageSendPart
 export type DocumentPart = DocumentSendPart
+export type VideoPart = VideoSendPart
 export type AudioPart = AudioSendPart
 
 // --- Form element types (content parts for form events) ---
@@ -521,6 +550,16 @@ export function toDisplayContentPart(w: WireS2C_ContentPart): DisplayContentPart
         sizeBytes: w.size_bytes,
         ...(w.ref_id ? { refId: w.ref_id } : {}),
       }
+    case 'video':
+      return {
+        type: 'video',
+        url: w.url,
+        filename: w.filename,
+        mimeType: w.mime_type,
+        sizeBytes: w.size_bytes,
+        duration: w.duration,
+        ...(w.ref_id ? { refId: w.ref_id } : {}),
+      }
   }
 }
 
@@ -806,6 +845,26 @@ export function toWireContentPart(p: SendContentPart): WireC2S_ContentPart {
       if (p.filename?.trim()) w.filename = p.filename.trim()
       if (p.mimeType?.trim()) w.mime_type = p.mimeType.trim()
       if (p.url) w.url = p.url
+      return w
+    }
+    case 'video': {
+      const w: {
+        type: 'video'
+        ref_id: string
+        filename?: string
+        mime_type?: string
+        url?: string
+        size_bytes?: number
+        duration?: number
+      } = {
+        type: 'video',
+        ref_id: p.refId,
+      }
+      if (p.filename?.trim()) w.filename = p.filename.trim()
+      if (p.mimeType?.trim()) w.mime_type = p.mimeType.trim()
+      if (p.url) w.url = p.url
+      if (p.sizeBytes != null) w.size_bytes = p.sizeBytes
+      if (p.duration != null) w.duration = p.duration
       return w
     }
   }

@@ -61,11 +61,22 @@ export interface WireC2S_DocumentPart {
   url?: string | null
 }
 
+export interface WireC2S_VideoPart {
+  type: 'video'
+  ref_id: string
+  filename?: string | null
+  mime_type?: string | null
+  url?: string | null
+  size_bytes?: number | null
+  duration?: number | null
+}
+
 export type WireC2S_ContentPart =
   | WireC2S_TextPart
   | WireC2S_AudioPart
   | WireC2S_ImagePart
   | WireC2S_DocumentPart
+  | WireC2S_VideoPart
 
 // --- S2C wire format (URLs/metadata from server) ---
 
@@ -104,11 +115,22 @@ export interface WireS2C_DocumentPart {
   ref_id?: string | null
 }
 
+export interface WireS2C_VideoPart {
+  type: 'video'
+  url?: string
+  filename?: string
+  mime_type?: string
+  size_bytes?: number
+  duration?: number
+  ref_id?: string | null
+}
+
 export type WireS2C_ContentPart =
   | WireS2C_TextPart
   | WireS2C_AudioPart
   | WireS2C_ImagePart
   | WireS2C_DocumentPart
+  | WireS2C_VideoPart
 
 // Backward-compatible alias
 export type WireContentPart = WireS2C_ContentPart
