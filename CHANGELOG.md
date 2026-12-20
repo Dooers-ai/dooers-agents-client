@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] — 2026-12-20
+
+### Added
+
+- Carousel events: `carousel` joins `EventType`; `CarouselEventData`, `CarouselCard` and
+  `CardVariant` types, and `toCarouselEventData()` to convert the wire payload (snake_case) to the
+  client shape. Sent by agents-server 0.42.0+ (`send.carousel`).
+
 ## [0.27.0] — 2026-12-10
 
 ### Added

@@ -222,6 +222,37 @@ export type WireS2C_FormElement =
   | WireS2C_FormCheckboxElement
   | WireS2C_FormFileElement
 
+export type WireCardVariant = 'product' | 'image' | 'article' | 'profile' | 'place' | 'generic'
+
+export interface WireCarouselCard {
+  title: string
+  variant: WireCardVariant
+  id?: string
+  description?: string
+  image_url?: string
+  image_alt?: string
+  url?: string
+  price?: number
+  original_price?: number
+  currency?: string
+  installments?: string
+  rating?: number
+  review_count?: number
+  seller?: string
+  logo_url?: string
+  source?: string
+  role?: string
+  address?: string
+  badges?: string[]
+  actions?: { label: string; url: string }[]
+}
+
+export interface WireCarouselEventData {
+  version: 1
+  message?: string
+  items: WireCarouselCard[]
+}
+
 export type WireChartType =
   | 'bar'
   | 'bar_horizontal'
@@ -263,6 +294,7 @@ export type WireEventType =
   | 'form'
   | 'form.response'
   | 'chart'
+  | 'carousel'
   | 'connector.interaction'
   | 'thread.update'
 export type WireRunStatus = 'running' | 'succeeded' | 'failed' | 'canceled'

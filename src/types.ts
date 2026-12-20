@@ -243,6 +243,37 @@ export interface FormResponseEventData {
   values: Record<string, unknown>
 }
 
+export type CardVariant = 'product' | 'image' | 'article' | 'profile' | 'place' | 'generic'
+
+export interface CarouselCard {
+  title: string
+  variant: CardVariant
+  id?: string
+  description?: string
+  imageUrl?: string
+  imageAlt?: string
+  url?: string
+  price?: number
+  originalPrice?: number
+  currency?: string
+  installments?: string
+  rating?: number
+  reviewCount?: number
+  seller?: string
+  logoUrl?: string
+  source?: string
+  role?: string
+  address?: string
+  badges?: string[]
+  actions?: { label: string; url: string }[]
+}
+
+export interface CarouselEventData {
+  version: 1
+  message?: string
+  items: CarouselCard[]
+}
+
 export type ChartType =
   | 'bar'
   | 'bar_horizontal'
@@ -288,6 +319,7 @@ export type EventType =
   | 'form'
   | 'form.response'
   | 'chart'
+  | 'carousel'
   | 'connector.interaction'
   | 'thread.update'
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'canceled'
@@ -462,6 +494,7 @@ export interface ThreadState {
 import type {
   WireAnalyticsEvent,
   WireC2S_ContentPart,
+  WireCarouselCard,
   WireMemoryPreferences,
   WireMemoryRecord,
   WireRun,
@@ -642,6 +675,27 @@ export function toFormResponseEventData(data: Record<string, unknown>): FormResp
     formEventId: (data.form_event_id as string) ?? '',
     cancelled: (data.cancelled as boolean) ?? false,
     values: (data.values as Record<string, unknown>) ?? {},
+  }
+}
+
+export function toCarouselEventData(data: Record<string, unknown>): CarouselEventData {
+  if (data.version !== 1 || !Array.isArray(data.items)) {
+    throw new TypeError('Invalid or unsupported carousel event')
+  }
+  return {
+    version: 1,
+    message: typeof data.message === 'string' ? data.message : '',
+    items: data.items.map((item: WireCarouselCard) => {
+      const { image_url, image_alt, original_price, review_count, logo_url, ...fields } = item
+      return {
+        ...fields,
+        imageUrl: image_url,
+        imageAlt: image_alt,
+        originalPrice: original_price,
+        reviewCount: review_count,
+        logoUrl: logo_url,
+      }
+    }),
   }
 }
 
