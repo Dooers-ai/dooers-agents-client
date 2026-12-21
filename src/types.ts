@@ -503,6 +503,7 @@ import type {
   WireSettingsField,
   WireSettingsFieldGroup,
   WireSettingsItem,
+  WireSkillRecord,
   WireThread,
   WireThreadArtifact,
   WireThreadEvent,
@@ -1000,6 +1001,90 @@ export function canEditMemory(
 ): boolean {
   if (record.scope !== 'workspace') return true
   return viewer.canManageWorkspace || (!!record.authorId && record.authorId === viewer.userId)
+}
+
+// --- Skills added to the agent (agents-server ≥ 0.43.0) ---
+
+export interface SkillRecord {
+  id: string
+  scope: MemoryScope
+  name: string
+  description: string
+  body: string
+  enabled: boolean
+  workspaceId: string
+  userId: string
+  /** ``assistant`` when the agent saved it, ``user:<id>`` when written or uploaded in the UI. */
+  createdBy: string | null
+  authorId: string
+  authorName: string
+  sourceThreadId: string | null
+  useCount: number
+  createdAt: string
+  updatedAt: string
+  lastUsedAt: string | null
+}
+
+export interface SkillsState {
+  items: SkillRecord[]
+  /** False when the agent has no skills store (or the user is a guest / old server). */
+  available: boolean
+  canManageWorkspace: boolean
+  /** The conversation has a workspace, so skills can be shared with it. */
+  inWorkspace: boolean
+  loaded: boolean
+  isLoading: boolean
+}
+
+export function toSkillRecord(w: WireSkillRecord): SkillRecord {
+  return {
+    id: w.id,
+    scope: w.scope,
+    name: w.name,
+    description: w.description ?? '',
+    body: w.body ?? '',
+    enabled: w.enabled !== false,
+    workspaceId: w.workspace_id ?? '',
+    userId: w.user_id ?? '',
+    createdBy: w.created_by ?? null,
+    authorId: w.author_id ?? '',
+    authorName: w.author_name ?? '',
+    sourceThreadId: w.source_thread_id ?? null,
+    useCount: w.use_count ?? 0,
+    createdAt: w.created_at,
+    updatedAt: w.updated_at,
+    lastUsedAt: w.last_used_at ?? null,
+  }
+}
+
+/** Same rule as memory: personal → its owner; workspace → managers and its author. */
+export function canEditSkill(
+  record: SkillRecord,
+  viewer: { userId: string; canManageWorkspace: boolean }
+): boolean {
+  if (record.scope !== 'workspace') return true
+  return viewer.canManageWorkspace || (!!record.authorId && record.authorId === viewer.userId)
+}
+
+function yamlString(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
+/** The ``.md`` file a skill is downloaded as (upload it in another agent to reuse it). */
+export function skillToMarkdown(skill: Pick<SkillRecord, 'name' | 'description' | 'body'>): string {
+  return `---\nname: ${yamlString(skill.name)}\ndescription: ${yamlString(skill.description)}\n---\n\n${skill.body.trim()}\n`
+}
+
+/** A safe file name for :func:`skillToMarkdown`'s output. */
+export function skillFileName(skill: Pick<SkillRecord, 'name'>): string {
+  const slug = skill.name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+  return `${slug || 'skill'}.md`
 }
 
 export function toMemoryPreferences(w: WireMemoryPreferences): MemoryPreferences {

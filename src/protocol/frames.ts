@@ -5,6 +5,7 @@ import type {
   WireMemoryRecord,
   WireRun,
   WireSettingsItem,
+  WireSkillRecord,
   WireThread,
   WireThreadArtifact,
   WireThreadEvent,
@@ -111,6 +112,37 @@ export type C2S_MemoryUpdate = Frame<
 
 export type C2S_MemoryDelete = Frame<'memory.delete', { memory_id: string }>
 
+// --- Skills added to the agent (agents-server ≥ 0.43.0) ---
+
+export type C2S_SkillList = Frame<'skill.list', Record<string, never>>
+
+export type C2S_SkillCreate = Frame<
+  'skill.create',
+  {
+    name?: string
+    description?: string
+    body?: string
+    /** An uploaded ``.md`` skill file (front matter ``name`` / ``description`` + instructions). */
+    markdown?: string
+    filename?: string
+    scope?: 'user' | 'workspace'
+  }
+>
+
+export type C2S_SkillUpdate = Frame<
+  'skill.update',
+  {
+    skill_id: string
+    name?: string
+    description?: string
+    body?: string
+    enabled?: boolean
+    scope?: 'workspace'
+  }
+>
+
+export type C2S_SkillDelete = Frame<'skill.delete', { skill_id: string }>
+
 export type C2S_MemoryPrefsGet = Frame<'memory.prefs.get', Record<string, never>>
 
 export type C2S_MemoryPrefsUpdate = Frame<
@@ -211,6 +243,10 @@ export type ClientToServer =
   | C2S_MemoryDelete
   | C2S_MemoryPrefsGet
   | C2S_MemoryPrefsUpdate
+  | C2S_SkillList
+  | C2S_SkillCreate
+  | C2S_SkillUpdate
+  | C2S_SkillDelete
   | C2S_Ping
 
 // --- Server to Client (S2C) ---
@@ -332,6 +368,20 @@ export type S2C_MemoryUpsert = Frame<'memory.upsert', { memory: WireMemoryRecord
 
 export type S2C_MemoryDeleted = Frame<'memory.deleted', { memory_id: string }>
 
+export type S2C_SkillListResult = Frame<
+  'skill.list.result',
+  {
+    skills: WireSkillRecord[]
+    available?: boolean
+    can_manage_workspace?: boolean
+    in_workspace?: boolean
+  }
+>
+
+export type S2C_SkillUpsert = Frame<'skill.upsert', { skill: WireSkillRecord }>
+
+export type S2C_SkillDeleted = Frame<'skill.deleted', { skill_id: string }>
+
 export type S2C_MemoryPrefs = Frame<
   'memory.prefs',
   { prefs: WireMemoryPreferences; available: boolean }
@@ -360,4 +410,7 @@ export type ServerToClient =
   | S2C_MemoryUpsert
   | S2C_MemoryDeleted
   | S2C_MemoryPrefs
+  | S2C_SkillListResult
+  | S2C_SkillUpsert
+  | S2C_SkillDeleted
   | S2C_Pong

@@ -13,6 +13,7 @@ import {
   supportsChatConnectors,
   supportsChatContext,
   supportsFrontierFeatures,
+  supportsSkills,
   supportsThreadSearch,
 } from './helpers/server-version'
 import type { ServerToClient } from './protocol/frames'
@@ -36,6 +37,7 @@ import {
   toMemoryRecord,
   toRun,
   toSettingsItem,
+  toSkillRecord,
   toThread,
   toThreadArtifact,
   toThreadEvent,
@@ -1024,6 +1026,65 @@ export class AgentClient {
     return this.requestWithAck('memory.update', { memory_id: memoryId, scope: 'workspace' })
   }
 
+  // --- Skills added to the agent (agents-server ≥ 0.43.0) ---------------------------
+
+  /** True when the connected server lists and edits skills added to the agent. */
+  supportsSkills(): boolean {
+    return supportsSkills(this.serverVersion)
+  }
+
+  private skillRequest(type: string, payload: unknown): Promise<void> {
+    if (!this.supportsSkills()) {
+      return Promise.reject(
+        new Error('This agent does not support skills yet (agents-server < 0.43.0)')
+      )
+    }
+    return this.requestWithAck(type, payload)
+  }
+
+  /** Load the skills added to this agent (the user's own + the workspace's). */
+  requestSkills(): boolean {
+    if (!this.supportsSkills()) return false
+    this.callbacks.onSkillListStart()
+    this.send('skill.list', {})
+    return true
+  }
+
+  /** Write a skill (same name in that scope replaces it). */
+  createSkill(skill: { name: string; description: string; body: string; scope?: MemoryScope }) {
+    return this.skillRequest('skill.create', {
+      name: skill.name,
+      description: skill.description,
+      body: skill.body,
+      scope: skill.scope ?? 'user',
+    })
+  }
+
+  /** Add a skill from an uploaded ``.md`` file (front matter ``name`` + ``description``). */
+  uploadSkill(markdown: string, options?: { filename?: string; scope?: MemoryScope }) {
+    return this.skillRequest('skill.create', {
+      markdown,
+      ...(options?.filename ? { filename: options.filename } : {}),
+      scope: options?.scope ?? 'user',
+    })
+  }
+
+  updateSkill(
+    skillId: string,
+    patch: { name?: string; description?: string; body?: string; enabled?: boolean }
+  ) {
+    return this.skillRequest('skill.update', { skill_id: skillId, ...patch })
+  }
+
+  /** Move one of the user's personal skills to the workspace (every member's agent uses it). */
+  shareSkill(skillId: string) {
+    return this.skillRequest('skill.update', { skill_id: skillId, scope: 'workspace' })
+  }
+
+  deleteSkill(skillId: string) {
+    return this.skillRequest('skill.delete', { skill_id: skillId })
+  }
+
   /** The connected user's id, as sent in the connect frame. */
   currentUserId(): string {
     return this.config.userId ?? ''
@@ -1765,6 +1826,24 @@ export class AgentClient {
           toMemoryPreferences(frame.payload.prefs),
           frame.payload.available !== false
         )
+        break
+
+      case 'skill.list.result': {
+        const p = frame.payload
+        this.callbacks.onSkillList(p.skills.map(toSkillRecord), {
+          available: p.available !== false,
+          canManageWorkspace: !!p.can_manage_workspace,
+          inWorkspace: !!p.in_workspace,
+        })
+        break
+      }
+
+      case 'skill.upsert':
+        this.callbacks.onSkillUpsert(toSkillRecord(frame.payload.skill))
+        break
+
+      case 'skill.deleted':
+        this.callbacks.onSkillDeleted(frame.payload.skill_id)
         break
 
       case 'pong':

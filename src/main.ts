@@ -15,9 +15,11 @@ export {
   compareSemver,
   FRONTIER_MIN_SERVER_VERSION,
   isServerAtLeast,
+  SKILLS_MIN_SERVER_VERSION,
   supportsChatConnectors,
   supportsChatContext,
   supportsFrontierFeatures,
+  supportsSkills,
   supportsThreadAccess,
   supportsThreadArtifactsList,
   supportsThreadQueues,
@@ -43,6 +45,8 @@ export { useRunControl } from './hooks/use-run-control'
 export { useSettings } from './hooks/use-settings'
 export type { SettingsFileMetadata } from './hooks/use-settings-file-upload'
 export { useSettingsFileUpload } from './hooks/use-settings-file-upload'
+export type { UseSkillsOptions } from './hooks/use-skills'
+export { useSkills } from './hooks/use-skills'
 export { useThreadDetails, useThreadEvents } from './hooks/use-thread'
 export type { UseThreadArtifactsOptions } from './hooks/use-thread-artifacts'
 export { useThreadArtifacts } from './hooks/use-thread-artifacts'
@@ -106,6 +110,8 @@ export type {
   SettingsFieldVisibility,
   SettingsItem,
   SettingsSelectOption,
+  SkillRecord,
+  SkillsState,
   TextDisplayPart,
   TextPart,
   TextSendPart,
@@ -121,8 +127,11 @@ export type {
 } from './types'
 export {
   canEditMemory,
+  canEditSkill,
   isSettingsFieldGroup,
   LLM_MODELS_FIELD_ID,
+  skillFileName,
+  skillToMarkdown,
   toCarouselEventData,
   toChartEventData,
   toFormElement,
