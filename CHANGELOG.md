@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] — 2026-12-21
+
+### Added
+
+- Skills people add to an agent (agents-server 0.43.0+): `useSkills()` lists the user's own and
+  the workspace's skills, and writes (`create`), uploads a `.md` (`upload`), edits, turns on/off,
+  shares with the workspace, deletes, and gives `{filename, markdown}` to download one
+  (`toFile`). Client methods `requestSkills`, `createSkill`, `uploadSkill`, `updateSkill`,
+  `shareSkill`, `deleteSkill`; store slice `skills`; `SkillRecord`, `SkillsState`,
+  `canEditSkill`, `skillToMarkdown`, `skillFileName`, `supportsSkills`. Skills built into the
+  agent are never listed. Older servers never receive `skill.*` frames.
+
 ## [0.28.0] — 2026-12-20
 
 ### Added

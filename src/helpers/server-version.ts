@@ -26,6 +26,9 @@ export const THREAD_SEARCH_MIN_SERVER_VERSION = '0.25.0'
  */
 export const FRONTIER_MIN_SERVER_VERSION = '0.31.0'
 
+/** Minimum agents-server semver for skills added to the agent (``skill.*`` frames). */
+export const SKILLS_MIN_SERVER_VERSION = '0.43.0'
+
 /** Parse ``major.minor.patch`` prefix; non-numeric parts become 0. */
 function parseSemverParts(version: string): [number, number, number] {
   const core = version.trim().split('-')[0]?.split('+')[0] ?? ''
@@ -76,4 +79,9 @@ export function supportsThreadSearch(serverVersion: string | null | undefined): 
 /** ``run.cancel`` (Stop) and ``memory.*`` frames. */
 export function supportsFrontierFeatures(serverVersion: string | null | undefined): boolean {
   return isServerAtLeast(serverVersion, FRONTIER_MIN_SERVER_VERSION)
+}
+
+/** ``skill.*`` frames (skills people add to the agent). */
+export function supportsSkills(serverVersion: string | null | undefined): boolean {
+  return isServerAtLeast(serverVersion, SKILLS_MIN_SERVER_VERSION)
 }

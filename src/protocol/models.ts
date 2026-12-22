@@ -421,6 +421,29 @@ export interface WireMemoryRecord {
   expires_at?: string | null
 }
 
+// --- Skills added to the agent (agents-server ≥ 0.43.0) ---
+
+export interface WireSkillRecord {
+  id: string
+  agent_id: string
+  organization_id: string
+  workspace_id: string
+  user_id: string
+  scope: WireMemoryScope
+  name: string
+  description: string
+  body: string
+  enabled: boolean
+  created_by?: string | null
+  author_id?: string
+  author_name?: string
+  source_thread_id?: string | null
+  use_count: number
+  created_at: string
+  updated_at: string
+  last_used_at?: string | null
+}
+
 export interface WireMemoryPreferences {
   agent_id: string
   organization_id: string

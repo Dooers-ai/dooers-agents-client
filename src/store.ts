@@ -8,6 +8,8 @@ import type {
   MemoryState,
   Run,
   SettingsItem,
+  SkillRecord,
+  SkillsState,
   Thread,
   ThreadEvent,
 } from './types'
@@ -97,6 +99,22 @@ const EMPTY_MEMORY: MemoryState = {
   cursor: null,
   query: '',
   prefs: null,
+}
+
+const EMPTY_SKILLS: SkillsState = {
+  items: [],
+  available: false,
+  canManageWorkspace: false,
+  inWorkspace: false,
+  loaded: false,
+  isLoading: false,
+}
+
+/** Personal first, then the workspace's; most recently changed first inside each. */
+function sortSkills(items: SkillRecord[]): SkillRecord[] {
+  return [...items].sort((a, b) =>
+    a.scope !== b.scope ? (a.scope === 'user' ? -1 : 1) : b.updatedAt.localeCompare(a.updatedAt)
+  )
 }
 
 function sortMemories(items: MemoryRecord[]): MemoryRecord[] {
@@ -269,6 +287,13 @@ export interface AgentActions {
   onMemoryUpsert: (memory: MemoryRecord) => void
   onMemoryDeleted: (memoryId: string) => void
   onMemoryPrefs: (prefs: MemoryPreferences, available: boolean) => void
+  onSkillListStart: () => void
+  onSkillList: (
+    items: SkillRecord[],
+    meta: { available: boolean; canManageWorkspace: boolean; inWorkspace: boolean }
+  ) => void
+  onSkillUpsert: (skill: SkillRecord) => void
+  onSkillDeleted: (skillId: string) => void
   addOptimistic: (threadId: string, event: ThreadEvent, clientEventId: string) => void
   removeOptimistic: (threadId: string, clientEventId: string) => void
   addSubscription: (threadId: string) => void
@@ -344,6 +369,8 @@ export interface AgentState {
   loadingThreads: Set<string>
   /** Long-term memory of the connected user (agents-server ≥ 0.31.0). */
   memory: MemoryState
+  /** Skills people added to this agent (agents-server ≥ 0.43.0). Built-in skills are never listed. */
+  skills: SkillsState
   /** Reminders / recurring tasks of the connected user (agents-server ≥ 0.31.0). */
   actions: AgentActions
 }
@@ -388,6 +415,7 @@ export function createAgentStore() {
     subscriptions: new Set(),
     loadingThreads: new Set(),
     memory: EMPTY_MEMORY,
+    skills: EMPTY_SKILLS,
 
     actions: {
       setConnectionStatus: (status, error) =>
@@ -742,6 +770,31 @@ export function createAgentStore() {
             prefs,
             available: s.memory.loaded ? s.memory.available : available,
           },
+        })),
+
+      onSkillListStart: () => set((s) => ({ skills: { ...s.skills, isLoading: true } })),
+
+      onSkillList: (items, meta) =>
+        set(() => ({
+          skills: {
+            items: sortSkills(items),
+            available: meta.available,
+            canManageWorkspace: meta.canManageWorkspace,
+            inWorkspace: meta.inWorkspace,
+            loaded: true,
+            isLoading: false,
+          },
+        })),
+
+      onSkillUpsert: (skill) =>
+        set((s) => {
+          const others = s.skills.items.filter((x) => x.id !== skill.id)
+          return { skills: { ...s.skills, items: sortSkills([skill, ...others]) } }
+        }),
+
+      onSkillDeleted: (skillId) =>
+        set((s) => ({
+          skills: { ...s.skills, items: s.skills.items.filter((x) => x.id !== skillId) },
         })),
 
       addOptimistic: (threadId, event, clientEventId) =>
