@@ -395,6 +395,8 @@ export interface WireAnalyticsEvent {
 // --- Long-term memory (agents-server ≥ 0.31.0) ---
 
 export type WireMemoryScope = 'user' | 'workspace'
+/** ``agent``: set by who configures the agent, followed for everyone (agents-server ≥ 0.44.0). */
+export type WireSkillScope = 'user' | 'workspace' | 'agent'
 export type WireMemoryKind = 'fact' | 'preference' | 'instruction' | 'context' | 'note'
 
 export interface WireMemoryRecord {
@@ -429,7 +431,7 @@ export interface WireSkillRecord {
   organization_id: string
   workspace_id: string
   user_id: string
-  scope: WireMemoryScope
+  scope: WireSkillScope
   name: string
   description: string
   body: string

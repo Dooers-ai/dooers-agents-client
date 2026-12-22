@@ -18,13 +18,14 @@ function sentOfType(ws: MockWebSocket, type: string) {
   return ws.sent.map((s) => JSON.parse(s)).filter((f) => f.type === type);
 }
 
-function skill(id: string, scope: "user" | "workspace", extra: Record<string, unknown> = {}) {
+function skill(id: string, scope: "user" | "workspace" | "agent", extra: Record<string, unknown> = {}) {
   return {
     id,
     agent_id: "w1",
     organization_id: "o1",
     workspace_id: "ws1",
     user_id: scope === "user" ? "u1" : "",
+    ...(scope === "agent" ? { organization_id: "", workspace_id: "" } : {}),
     scope,
     name: `Skill ${id}`,
     description: "quando usar",
@@ -104,5 +105,31 @@ describe("skills added to the agent", () => {
     expect(canEditSkill(team, { userId: "u2", canManageWorkspace: false })).toBe(false);
     expect(canEditSkill(team, { userId: "u1", canManageWorkspace: false })).toBe(true);
     expect(canEditSkill(team, { userId: "u2", canManageWorkspace: true })).toBe(true);
+    const agentWide = { scope: "agent", authorId: "u1" } as never;
+    expect(canEditSkill(agentWide, { userId: "u1", canManageWorkspace: true })).toBe(false);
+    expect(canEditSkill(agentWide, { userId: "u2", canManageWorkspace: false, canManageAgent: true })).toBe(true);
+  });
+
+  it("lists agent-wide skills first for configurators and promotes a personal one to the agent", async () => {
+    const { client, store, ws } = await connectTo("0.44.0");
+    expect(client.requestSkills()).toBe(true);
+    ws.receive({
+      id: "r1",
+      type: "skill.list.result",
+      payload: {
+        skills: [skill("sk_w", "workspace"), skill("sk_u", "user"), skill("sk_a", "agent")],
+        available: true,
+        can_manage_workspace: true,
+        can_manage_agent: true,
+        in_workspace: true,
+      },
+    });
+    const state = store.getState().skills;
+    expect(state.canManageAgent).toBe(true);
+    expect(state.items.map((s) => s.id)).toEqual(["sk_a", "sk_u", "sk_w"]);
+    void client.createSkill({ name: "Tom", description: "sempre", body: "cordial", scope: "agent" });
+    void client.shareSkill("sk_u", "agent");
+    expect(sentOfType(ws, "skill.create")[0].payload.scope).toBe("agent");
+    expect(sentOfType(ws, "skill.update")[0].payload).toEqual({ skill_id: "sk_u", scope: "agent" });
   });
 });

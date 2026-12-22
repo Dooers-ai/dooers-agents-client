@@ -125,7 +125,7 @@ export type C2S_SkillCreate = Frame<
     /** An uploaded ``.md`` skill file (front matter ``name`` / ``description`` + instructions). */
     markdown?: string
     filename?: string
-    scope?: 'user' | 'workspace'
+    scope?: 'user' | 'workspace' | 'agent'
   }
 >
 
@@ -137,7 +137,7 @@ export type C2S_SkillUpdate = Frame<
     description?: string
     body?: string
     enabled?: boolean
-    scope?: 'workspace'
+    scope?: 'workspace' | 'agent'
   }
 >
 
@@ -374,6 +374,7 @@ export type S2C_SkillListResult = Frame<
     skills: WireSkillRecord[]
     available?: boolean
     can_manage_workspace?: boolean
+    can_manage_agent?: boolean
     in_workspace?: boolean
   }
 >

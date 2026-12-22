@@ -105,15 +105,20 @@ const EMPTY_SKILLS: SkillsState = {
   items: [],
   available: false,
   canManageWorkspace: false,
+  canManageAgent: false,
   inWorkspace: false,
   loaded: false,
   isLoading: false,
 }
 
-/** Personal first, then the workspace's; most recently changed first inside each. */
+const SKILL_SCOPE_ORDER: Record<string, number> = { agent: 0, user: 1, workspace: 2 }
+
+/** The agent's own first, then personal, then the workspace's; most recently changed first inside each. */
 function sortSkills(items: SkillRecord[]): SkillRecord[] {
   return [...items].sort((a, b) =>
-    a.scope !== b.scope ? (a.scope === 'user' ? -1 : 1) : b.updatedAt.localeCompare(a.updatedAt)
+    a.scope !== b.scope
+      ? (SKILL_SCOPE_ORDER[a.scope] ?? 3) - (SKILL_SCOPE_ORDER[b.scope] ?? 3)
+      : b.updatedAt.localeCompare(a.updatedAt)
   )
 }
 
@@ -290,7 +295,12 @@ export interface AgentActions {
   onSkillListStart: () => void
   onSkillList: (
     items: SkillRecord[],
-    meta: { available: boolean; canManageWorkspace: boolean; inWorkspace: boolean }
+    meta: {
+      available: boolean
+      canManageWorkspace: boolean
+      canManageAgent: boolean
+      inWorkspace: boolean
+    }
   ) => void
   onSkillUpsert: (skill: SkillRecord) => void
   onSkillDeleted: (skillId: string) => void
@@ -780,6 +790,7 @@ export function createAgentStore() {
             items: sortSkills(items),
             available: meta.available,
             canManageWorkspace: meta.canManageWorkspace,
+            canManageAgent: meta.canManageAgent,
             inWorkspace: meta.inWorkspace,
             loaded: true,
             isLoading: false,
