@@ -28,6 +28,8 @@ export const FRONTIER_MIN_SERVER_VERSION = '0.31.0'
 
 /** Minimum agents-server semver for skills added to the agent (``skill.*`` frames). */
 export const SKILLS_MIN_SERVER_VERSION = '0.43.0'
+/** Agent-wide skills (``scope: 'agent'``), set in the agent's advanced settings. */
+export const AGENT_SKILLS_MIN_SERVER_VERSION = '0.44.0'
 
 /** Parse ``major.minor.patch`` prefix; non-numeric parts become 0. */
 function parseSemverParts(version: string): [number, number, number] {
@@ -84,4 +86,8 @@ export function supportsFrontierFeatures(serverVersion: string | null | undefine
 /** ``skill.*`` frames (skills people add to the agent). */
 export function supportsSkills(serverVersion: string | null | undefined): boolean {
   return isServerAtLeast(serverVersion, SKILLS_MIN_SERVER_VERSION)
+}
+
+export function supportsAgentSkills(serverVersion: string | null | undefined): boolean {
+  return isServerAtLeast(serverVersion, AGENT_SKILLS_MIN_SERVER_VERSION)
 }

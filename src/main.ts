@@ -10,12 +10,14 @@ export type {
 export { AgentServerClient } from './client'
 export { apiMessagesUrlToWebSocketUrl } from './helpers/api-messages-url-to-ws'
 export {
+  AGENT_SKILLS_MIN_SERVER_VERSION,
   CHAT_CONNECTORS_MIN_SERVER_VERSION,
   CHAT_CONTEXT_MIN_SERVER_VERSION,
   compareSemver,
   FRONTIER_MIN_SERVER_VERSION,
   isServerAtLeast,
   SKILLS_MIN_SERVER_VERSION,
+  supportsAgentSkills,
   supportsChatConnectors,
   supportsChatContext,
   supportsFrontierFeatures,
@@ -111,6 +113,7 @@ export type {
   SettingsItem,
   SettingsSelectOption,
   SkillRecord,
+  SkillScope,
   SkillsState,
   TextDisplayPart,
   TextPart,

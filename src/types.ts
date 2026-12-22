@@ -1005,9 +1005,15 @@ export function canEditMemory(
 
 // --- Skills added to the agent (agents-server ≥ 0.43.0) ---
 
+/**
+ * ``user``: personal. ``workspace``: every member. ``agent``: the agent's own, set by who
+ * configures it and followed for everyone in any channel (agents-server ≥ 0.44.0).
+ */
+export type SkillScope = 'user' | 'workspace' | 'agent'
+
 export interface SkillRecord {
   id: string
-  scope: MemoryScope
+  scope: SkillScope
   name: string
   description: string
   body: string
@@ -1030,6 +1036,8 @@ export interface SkillsState {
   /** False when the agent has no skills store (or the user is a guest / old server). */
   available: boolean
   canManageWorkspace: boolean
+  /** The user configures the agent: ``items`` include agent-wide skills and they may edit them. */
+  canManageAgent: boolean
   /** The conversation has a workspace, so skills can be shared with it. */
   inWorkspace: boolean
   loaded: boolean
@@ -1057,11 +1065,12 @@ export function toSkillRecord(w: WireSkillRecord): SkillRecord {
   }
 }
 
-/** Same rule as memory: personal → its owner; workspace → managers and its author. */
+/** Personal → its owner; workspace → managers and its author; agent → who configures the agent. */
 export function canEditSkill(
   record: SkillRecord,
-  viewer: { userId: string; canManageWorkspace: boolean }
+  viewer: { userId: string; canManageWorkspace: boolean; canManageAgent?: boolean }
 ): boolean {
+  if (record.scope === 'agent') return !!viewer.canManageAgent
   if (record.scope !== 'workspace') return true
   return viewer.canManageWorkspace || (!!record.authorId && record.authorId === viewer.userId)
 }

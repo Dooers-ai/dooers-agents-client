@@ -27,6 +27,7 @@ import type {
   MemoryScope,
   SendContentPart,
   SettingsItem,
+  SkillScope,
   ThreadArtifact,
   ThreadEvent,
 } from './types'
@@ -1051,7 +1052,7 @@ export class AgentClient {
   }
 
   /** Write a skill (same name in that scope replaces it). */
-  createSkill(skill: { name: string; description: string; body: string; scope?: MemoryScope }) {
+  createSkill(skill: { name: string; description: string; body: string; scope?: SkillScope }) {
     return this.skillRequest('skill.create', {
       name: skill.name,
       description: skill.description,
@@ -1061,7 +1062,7 @@ export class AgentClient {
   }
 
   /** Add a skill from an uploaded ``.md`` file (front matter ``name`` + ``description``). */
-  uploadSkill(markdown: string, options?: { filename?: string; scope?: MemoryScope }) {
+  uploadSkill(markdown: string, options?: { filename?: string; scope?: SkillScope }) {
     return this.skillRequest('skill.create', {
       markdown,
       ...(options?.filename ? { filename: options.filename } : {}),
@@ -1076,9 +1077,12 @@ export class AgentClient {
     return this.skillRequest('skill.update', { skill_id: skillId, ...patch })
   }
 
-  /** Move one of the user's personal skills to the workspace (every member's agent uses it). */
-  shareSkill(skillId: string) {
-    return this.skillRequest('skill.update', { skill_id: skillId, scope: 'workspace' })
+  /**
+   * Move one of the user's personal skills to the workspace (every member's agent uses it) or,
+   * for who configures the agent, to the agent (everyone, any channel; agents-server ≥ 0.44.0).
+   */
+  shareSkill(skillId: string, scope: 'workspace' | 'agent' = 'workspace') {
+    return this.skillRequest('skill.update', { skill_id: skillId, scope })
   }
 
   deleteSkill(skillId: string) {
@@ -1833,6 +1837,7 @@ export class AgentClient {
         this.callbacks.onSkillList(p.skills.map(toSkillRecord), {
           available: p.available !== false,
           canManageWorkspace: !!p.can_manage_workspace,
+          canManageAgent: !!p.can_manage_agent,
           inWorkspace: !!p.in_workspace,
         })
         break

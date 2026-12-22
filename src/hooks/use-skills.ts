@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useAgentContext, useStore } from '../provider'
-import type { MemoryScope, SkillRecord } from '../types'
+import type { SkillRecord, SkillScope } from '../types'
 import { canEditSkill, skillFileName, skillToMarkdown } from '../types'
 
 export type UseSkillsOptions = {
@@ -28,12 +28,12 @@ export function useSkills(options?: UseSkillsOptions) {
 
   const reload = useCallback(() => client.requestSkills(), [client])
   const create = useCallback(
-    (skill: { name: string; description: string; body: string; scope?: MemoryScope }) =>
+    (skill: { name: string; description: string; body: string; scope?: SkillScope }) =>
       client.createSkill(skill),
     [client]
   )
   const upload = useCallback(
-    (markdown: string, opts?: { filename?: string; scope?: MemoryScope }) =>
+    (markdown: string, opts?: { filename?: string; scope?: SkillScope }) =>
       client.uploadSkill(markdown, opts),
     [client]
   )
@@ -45,14 +45,19 @@ export function useSkills(options?: UseSkillsOptions) {
     [client]
   )
   const remove = useCallback((skillId: string) => client.deleteSkill(skillId), [client])
-  const share = useCallback((skillId: string) => client.shareSkill(skillId), [client])
+  const share = useCallback(
+    (skillId: string, scope: 'workspace' | 'agent' = 'workspace') =>
+      client.shareSkill(skillId, scope),
+    [client]
+  )
   const canEdit = useCallback(
     (record: SkillRecord) =>
       canEditSkill(record, {
         userId: client.currentUserId(),
         canManageWorkspace: skills.canManageWorkspace,
+        canManageAgent: skills.canManageAgent,
       }),
-    [client, skills.canManageWorkspace]
+    [client, skills.canManageWorkspace, skills.canManageAgent]
   )
   const toFile = useCallback(
     (record: SkillRecord) => ({
@@ -67,6 +72,8 @@ export function useSkills(options?: UseSkillsOptions) {
     skills: skills.items,
     available: skills.available,
     canManageWorkspace: skills.canManageWorkspace,
+    /** The user configures the agent: agent-wide skills are listed and editable. */
+    canManageAgent: skills.canManageAgent,
     inWorkspace: skills.inWorkspace,
     isLoading: skills.isLoading,
     loaded: skills.loaded,
@@ -76,7 +83,7 @@ export function useSkills(options?: UseSkillsOptions) {
     upload,
     update,
     remove,
-    /** Share a personal skill with the workspace members. */
+    /** Share a personal skill with the workspace members, or (configurators) with everyone via the agent. */
     share,
     /** Whether the signed-in user may edit/delete this skill. */
     canEdit,
