@@ -444,6 +444,13 @@ export interface WireSkillRecord {
   created_at: string
   updated_at: string
   last_used_at?: string | null
+  /** agents-server ≥ 0.45.0: Agent Skills folder name, version and files. */
+  slug?: string
+  version?: number
+  file_count?: number
+  total_bytes?: number
+  secrets?: string[]
+  deleted_at?: string | null
 }
 
 export interface WireMemoryPreferences {
