@@ -30,6 +30,8 @@ export const FRONTIER_MIN_SERVER_VERSION = '0.31.0'
 export const SKILLS_MIN_SERVER_VERSION = '0.43.0'
 /** Agent-wide skills (``scope: 'agent'``), set in the agent's advanced settings. */
 export const AGENT_SKILLS_MIN_SERVER_VERSION = '0.44.0'
+/** Skills as Agent Skills folders: files, versions, zip upload/download, trash, secret grants. */
+export const SKILL_FILES_MIN_SERVER_VERSION = '0.45.0'
 
 /** Parse ``major.minor.patch`` prefix; non-numeric parts become 0. */
 function parseSemverParts(version: string): [number, number, number] {
@@ -90,4 +92,8 @@ export function supportsSkills(serverVersion: string | null | undefined): boolea
 
 export function supportsAgentSkills(serverVersion: string | null | undefined): boolean {
   return isServerAtLeast(serverVersion, AGENT_SKILLS_MIN_SERVER_VERSION)
+}
+
+export function supportsSkillFiles(serverVersion: string | null | undefined): boolean {
+  return isServerAtLeast(serverVersion, SKILL_FILES_MIN_SERVER_VERSION)
 }

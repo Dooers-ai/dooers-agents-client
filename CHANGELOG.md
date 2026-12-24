@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] — 2026-12-23
+
+### Added
+
+- Skill folders (agents-server 0.45.0+), in the Agent Skills format Claude uses. `useSkills()` adds
+  `filesSupported`, `filesEnabled`, `storageUsedBytes` / `storageLimitBytes`, `uploadFile` (a
+  `.zip` of the folder or a `SKILL.md`, sent in 512 KB pieces with `onProgress`), `listFiles`,
+  `readFile`, `download` (`<slug>.zip` or `.md`), `listVersions`, `restoreVersion`, `listTrash`,
+  `untrash`, `purge`, `secrets`, `grantSecret`, `revokeSecret`. `SkillRecord` gains `slug`,
+  `version`, `fileCount`, `totalBytes`, `secrets`, `deletedAt`; `updateSkill` accepts `secrets`.
+  `supportsSkillFiles` / `SKILL_FILES_MIN_SERVER_VERSION`; types `SkillFile`, `SkillVersionInfo`.
+
 ## [0.30.0] — 2026-12-21
 
 ### Added

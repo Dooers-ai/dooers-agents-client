@@ -20,6 +20,8 @@ export function useSkills(options?: UseSkillsOptions) {
   const status = useStore((s) => s.connection.status)
   const serverVersion = useStore((s) => s.connection.serverVersion)
   const supported = status === 'connected' && !!serverVersion && client.supportsSkills()
+  /** Files, versions, ``.zip`` upload/download, trash and secret permissions (agents-server ≥ 0.45.0). */
+  const filesSupported = supported && client.supportsSkillFiles()
 
   useEffect(() => {
     if (!autoLoad || !supported) return
@@ -59,6 +61,43 @@ export function useSkills(options?: UseSkillsOptions) {
       }),
     [client, skills.canManageWorkspace, skills.canManageAgent]
   )
+  const uploadFile = useCallback(
+    (
+      file: Blob | ArrayBuffer | Uint8Array,
+      opts?: { filename?: string; scope?: SkillScope; onProgress?: (fraction: number) => void }
+    ) => client.uploadSkillFile(file, opts),
+    [client]
+  )
+  const listFiles = useCallback(
+    (skillId: string, version?: number) => client.listSkillFiles(skillId, version),
+    [client]
+  )
+  const readFile = useCallback(
+    (skillId: string, path: string, version?: number) =>
+      client.readSkillFile(skillId, path, version),
+    [client]
+  )
+  const download = useCallback(
+    (skillId: string, version?: number) => client.exportSkill(skillId, version),
+    [client]
+  )
+  const listVersions = useCallback((skillId: string) => client.listSkillVersions(skillId), [client])
+  const restoreVersion = useCallback(
+    (skillId: string, number: number) => client.restoreSkillVersion(skillId, number),
+    [client]
+  )
+  const listTrash = useCallback(() => client.listSkillTrash(), [client])
+  const untrash = useCallback((skillId: string) => client.untrashSkill(skillId), [client])
+  const purge = useCallback((skillId: string) => client.purgeSkill(skillId), [client])
+  const secrets = useCallback((skillId: string) => client.skillSecrets(skillId), [client])
+  const grantSecret = useCallback(
+    (skillId: string, secret: string) => client.grantSkillSecret(skillId, secret),
+    [client]
+  )
+  const revokeSecret = useCallback(
+    (skillId: string, secret: string) => client.revokeSkillSecret(skillId, secret),
+    [client]
+  )
   const toFile = useCallback(
     (record: SkillRecord) => ({
       filename: skillFileName(record),
@@ -69,6 +108,7 @@ export function useSkills(options?: UseSkillsOptions) {
 
   return {
     supported,
+    filesSupported,
     skills: skills.items,
     available: skills.available,
     canManageWorkspace: skills.canManageWorkspace,
@@ -89,5 +129,24 @@ export function useSkills(options?: UseSkillsOptions) {
     canEdit,
     /** ``{filename, markdown}`` to download the skill and upload it in another agent. */
     toFile,
+    /** The agent can store skill files (else skills hold only SKILL.md). */
+    filesEnabled: skills.filesEnabled,
+    storageUsedBytes: skills.storageUsedBytes,
+    storageLimitBytes: skills.storageLimitBytes,
+    /** Upload a ``.zip`` of the skill folder or a ``SKILL.md`` (same name → new version). */
+    uploadFile,
+    listFiles,
+    readFile,
+    /** ``{filename, mime, data}``: ``<slug>.zip`` or ``<slug>.md`` — works in another agent or in Claude. */
+    download,
+    listVersions,
+    restoreVersion,
+    listTrash,
+    untrash,
+    purge,
+    /** Secrets the skill's scripts use and which the user allowed; grant/revoke one. */
+    secrets,
+    grantSecret,
+    revokeSecret,
   }
 }

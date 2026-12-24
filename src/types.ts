@@ -1029,6 +1029,36 @@ export interface SkillRecord {
   createdAt: string
   updatedAt: string
   lastUsedAt: string | null
+  /** Agent Skills ``name`` (lowercase-hyphen): folder name in the sandbox and in the ``.zip``. */
+  slug: string
+  /** Active version number (every content change makes a new one). */
+  version: number
+  /** Files besides ``SKILL.md`` and their total size. */
+  fileCount: number
+  totalBytes: number
+  /** Secret names the skill's scripts use; each person allows them one by one. */
+  secrets: string[]
+  /** Set while the skill is in the trash. */
+  deletedAt: string | null
+}
+
+/** One file of a skill version (``SKILL.md`` excluded). */
+export interface SkillFile {
+  path: string
+  sha256: string
+  size: number
+  mime: string
+}
+
+export interface SkillVersionInfo {
+  number: number
+  createdAt: string
+  createdBy: string | null
+  authorName: string
+  /** ``uploaded``, ``edited``, ``restored from v3``... */
+  note: string
+  fileCount: number
+  totalBytes: number
 }
 
 export interface SkillsState {
@@ -1040,6 +1070,11 @@ export interface SkillsState {
   canManageAgent: boolean
   /** The conversation has a workspace, so skills can be shared with it. */
   inWorkspace: boolean
+  /** Skills may hold files besides SKILL.md (agents-server ≥ 0.45.0 with file storage). */
+  filesEnabled: boolean
+  /** Bucket space used by the agent's skill files (every version, each file once) and its limit. */
+  storageUsedBytes: number
+  storageLimitBytes: number
   loaded: boolean
   isLoading: boolean
 }
@@ -1062,6 +1097,12 @@ export function toSkillRecord(w: WireSkillRecord): SkillRecord {
     createdAt: w.created_at,
     updatedAt: w.updated_at,
     lastUsedAt: w.last_used_at ?? null,
+    slug: w.slug ?? '',
+    version: w.version ?? 1,
+    fileCount: w.file_count ?? 0,
+    totalBytes: w.total_bytes ?? 0,
+    secrets: w.secrets ?? [],
+    deletedAt: w.deleted_at ?? null,
   }
 }
 

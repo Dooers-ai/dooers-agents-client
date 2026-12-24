@@ -107,6 +107,9 @@ const EMPTY_SKILLS: SkillsState = {
   canManageWorkspace: false,
   canManageAgent: false,
   inWorkspace: false,
+  filesEnabled: false,
+  storageUsedBytes: 0,
+  storageLimitBytes: 0,
   loaded: false,
   isLoading: false,
 }
@@ -300,6 +303,9 @@ export interface AgentActions {
       canManageWorkspace: boolean
       canManageAgent: boolean
       inWorkspace: boolean
+      filesEnabled?: boolean
+      storageUsedBytes?: number
+      storageLimitBytes?: number
     }
   ) => void
   onSkillUpsert: (skill: SkillRecord) => void
@@ -792,6 +798,9 @@ export function createAgentStore() {
             canManageWorkspace: meta.canManageWorkspace,
             canManageAgent: meta.canManageAgent,
             inWorkspace: meta.inWorkspace,
+            filesEnabled: !!meta.filesEnabled,
+            storageUsedBytes: meta.storageUsedBytes ?? 0,
+            storageLimitBytes: meta.storageLimitBytes ?? 0,
             loaded: true,
             isLoading: false,
           },

@@ -376,7 +376,16 @@ export type S2C_SkillListResult = Frame<
     can_manage_workspace?: boolean
     can_manage_agent?: boolean
     in_workspace?: boolean
+    files_enabled?: boolean
+    storage_used_bytes?: number
+    storage_limit_bytes?: number
   }
+>
+
+/** Answer to a skill request, before its ``ack`` (agents-server ≥ 0.45.0). */
+export type S2C_SkillResult = Frame<
+  'skill.result',
+  { ack_id: string; data: Record<string, unknown> }
 >
 
 export type S2C_SkillUpsert = Frame<'skill.upsert', { skill: WireSkillRecord }>
@@ -412,6 +421,7 @@ export type ServerToClient =
   | S2C_MemoryDeleted
   | S2C_MemoryPrefs
   | S2C_SkillListResult
+  | S2C_SkillResult
   | S2C_SkillUpsert
   | S2C_SkillDeleted
   | S2C_Pong

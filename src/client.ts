@@ -13,6 +13,7 @@ import {
   supportsChatConnectors,
   supportsChatContext,
   supportsFrontierFeatures,
+  supportsSkillFiles,
   supportsSkills,
   supportsThreadSearch,
 } from './helpers/server-version'
@@ -27,7 +28,10 @@ import type {
   MemoryScope,
   SendContentPart,
   SettingsItem,
+  SkillFile,
+  SkillRecord,
   SkillScope,
+  SkillVersionInfo,
   ThreadArtifact,
   ThreadEvent,
 } from './types'
@@ -322,6 +326,8 @@ export class AgentClient {
     string,
     { resolve: () => void; reject: (reason: Error) => void; timer: ReturnType<typeof setTimeout> }
   >()
+  /** ``skill.result`` frames collected per request until its ``ack`` (agents-server ≥ 0.45.0). */
+  private skillResults = new Map<string, Record<string, unknown>[]>()
   /** Last ``event.delta`` sequence applied per event (drops replays after a reconnect). */
   private deltaSeq = new Map<string, number>()
   private memoryListAppend = false
@@ -1072,9 +1078,215 @@ export class AgentClient {
 
   updateSkill(
     skillId: string,
-    patch: { name?: string; description?: string; body?: string; enabled?: boolean }
+    patch: {
+      name?: string
+      description?: string
+      body?: string
+      enabled?: boolean
+      /** Secret names the skill's scripts use (agents-server ≥ 0.45.0). */
+      secrets?: string[]
+    }
   ) {
     return this.skillRequest('skill.update', { skill_id: skillId, ...patch })
+  }
+
+  // --- Skill folders: files, versions, zip, trash, secret grants (agents-server ≥ 0.45.0) ---
+
+  /** True when skills can hold files, keep versions, and be uploaded/downloaded as ``.zip``. */
+  supportsSkillFiles(): boolean {
+    return supportsSkillFiles(this.serverVersion)
+  }
+
+  /** Send a skill request and collect its ``skill.result`` answers until the ``ack``. */
+  private skillQuery(
+    type: string,
+    payload: unknown,
+    timeoutMs = 30_000
+  ): Promise<Record<string, unknown>[]> {
+    if (!this.supportsSkillFiles()) {
+      return Promise.reject(
+        new Error('This agent does not support skill files yet (agents-server < 0.45.0)')
+      )
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error('Not connected'))
+    }
+    const id = crypto.randomUUID()
+    this.skillResults.set(id, [])
+    return new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingAcks.delete(id)
+        this.skillResults.delete(id)
+        reject(new Error('Request timed out'))
+      }, timeoutMs)
+      this.pendingAcks.set(id, {
+        resolve: () => {
+          const results = this.skillResults.get(id) ?? []
+          this.skillResults.delete(id)
+          resolve(results)
+        },
+        reject: (reason) => {
+          this.skillResults.delete(id)
+          reject(reason)
+        },
+        timer,
+      })
+      this.sendRaw({ id, type, payload })
+    })
+  }
+
+  /**
+   * Add a skill from a file: a ``.zip`` of the skill folder (``SKILL.md`` + files, up to 30 MB)
+   * or a ``SKILL.md``/``.md``. A skill with the same name in that scope gets a new version.
+   */
+  async uploadSkillFile(
+    file: Blob | ArrayBuffer | Uint8Array,
+    options?: { filename?: string; scope?: SkillScope; onProgress?: (fraction: number) => void }
+  ): Promise<{ skill: SkillRecord; created: boolean }> {
+    const bytes =
+      file instanceof Uint8Array
+        ? file
+        : new Uint8Array(file instanceof ArrayBuffer ? file : await (file as Blob).arrayBuffer())
+    const uploadId = crypto.randomUUID()
+    const piece = 512 * 1024
+    const total = Math.max(1, Math.ceil(bytes.length / piece))
+    for (let index = 0; index < total; index++) {
+      const chunk = bytes.subarray(index * piece, (index + 1) * piece)
+      await this.skillQuery('skill.upload.chunk', {
+        upload_id: uploadId,
+        index,
+        data: bytesToBase64(chunk),
+      })
+      options?.onProgress?.((index + 1) / total)
+    }
+    const [result] = await this.skillQuery(
+      'skill.import',
+      {
+        upload_id: uploadId,
+        filename:
+          options?.filename ?? (file instanceof Blob && 'name' in file ? String(file.name) : ''),
+        scope: options?.scope ?? 'user',
+      },
+      120_000
+    )
+    return {
+      skill: toSkillRecord(result?.skill as never),
+      created: !!result?.created,
+    }
+  }
+
+  /** Files of a skill version besides ``SKILL.md`` (default: the active version). */
+  async listSkillFiles(skillId: string, version?: number): Promise<SkillFile[]> {
+    const [result] = await this.skillQuery('skill.files', { skill_id: skillId, version })
+    return ((result?.files as SkillFile[]) ?? []).map((f) => ({ ...f }))
+  }
+
+  /** One file of a skill (``SKILL.md`` included), up to 5 MB, to preview. */
+  async readSkillFile(
+    skillId: string,
+    path: string,
+    version?: number
+  ): Promise<{ path: string; mime: string; size: number; data: Uint8Array }> {
+    const [result] = await this.skillQuery('skill.file', { skill_id: skillId, path, version })
+    return {
+      path: String(result?.path ?? path),
+      mime: String(result?.mime ?? 'application/octet-stream'),
+      size: Number(result?.size ?? 0),
+      data: base64ToBytes(String(result?.data ?? '')),
+    }
+  }
+
+  /** The skill as a file: ``<slug>.zip`` (the Agent Skills folder) or ``<slug>.md`` without files. */
+  async exportSkill(
+    skillId: string,
+    version?: number
+  ): Promise<{ filename: string; mime: string; data: Uint8Array }> {
+    const pieces = await this.skillQuery('skill.export', { skill_id: skillId, version }, 120_000)
+    const ordered = [...pieces].sort((a, b) => Number(a.index) - Number(b.index))
+    const parts = ordered.map((p) => base64ToBytes(String(p.data ?? '')))
+    const size = parts.reduce((n, p) => n + p.length, 0)
+    const data = new Uint8Array(size)
+    let offset = 0
+    for (const part of parts) {
+      data.set(part, offset)
+      offset += part.length
+    }
+    return {
+      filename: String(ordered[0]?.filename ?? 'skill.zip'),
+      mime: String(ordered[0]?.mime ?? 'application/zip'),
+      data,
+    }
+  }
+
+  /** Versions of a skill, newest first, and the active one. */
+  async listSkillVersions(
+    skillId: string
+  ): Promise<{ active: number; versions: SkillVersionInfo[] }> {
+    const [result] = await this.skillQuery('skill.versions', { skill_id: skillId })
+    const rows = (result?.versions as Record<string, unknown>[]) ?? []
+    return {
+      active: Number(result?.active ?? 0),
+      versions: rows.map((v) => ({
+        number: Number(v.number),
+        createdAt: String(v.created_at ?? ''),
+        createdBy: (v.created_by as string | null) ?? null,
+        authorName: String(v.author_name ?? ''),
+        note: String(v.note ?? ''),
+        fileCount: Number(v.file_count ?? 0),
+        totalBytes: Number(v.total_bytes ?? 0),
+      })),
+    }
+  }
+
+  /** Make an old version current again (as a new version: history is kept). */
+  async restoreSkillVersion(skillId: string, number: number): Promise<void> {
+    await this.skillQuery('skill.restore', { skill_id: skillId, number })
+  }
+
+  /** Skills in the trash (deleted in the last 30 days). */
+  async listSkillTrash(): Promise<SkillRecord[]> {
+    const [result] = await this.skillQuery('skill.trash', {})
+    return ((result?.skills as never[]) ?? []).map(toSkillRecord)
+  }
+
+  async untrashSkill(skillId: string): Promise<void> {
+    await this.skillQuery('skill.untrash', { skill_id: skillId })
+  }
+
+  /** Delete a skill in the trash for good. */
+  async purgeSkill(skillId: string): Promise<void> {
+    await this.skillQuery('skill.purge', { skill_id: skillId })
+  }
+
+  /** Secrets the skill's scripts use and which of them this user allowed. */
+  async skillSecrets(skillId: string): Promise<{ declared: string[]; granted: string[] }> {
+    const [result] = await this.skillQuery('skill.secrets', { skill_id: skillId })
+    return {
+      declared: (result?.declared as string[]) ?? [],
+      granted: (result?.granted as string[]) ?? [],
+    }
+  }
+
+  async grantSkillSecret(
+    skillId: string,
+    secret: string
+  ): Promise<{ declared: string[]; granted: string[] }> {
+    const [result] = await this.skillQuery('skill.secret.grant', { skill_id: skillId, secret })
+    return {
+      declared: (result?.declared as string[]) ?? [],
+      granted: (result?.granted as string[]) ?? [],
+    }
+  }
+
+  async revokeSkillSecret(
+    skillId: string,
+    secret: string
+  ): Promise<{ declared: string[]; granted: string[] }> {
+    const [result] = await this.skillQuery('skill.secret.revoke', { skill_id: skillId, secret })
+    return {
+      declared: (result?.declared as string[]) ?? [],
+      granted: (result?.granted as string[]) ?? [],
+    }
   }
 
   /**
@@ -1839,7 +2051,16 @@ export class AgentClient {
           canManageWorkspace: !!p.can_manage_workspace,
           canManageAgent: !!p.can_manage_agent,
           inWorkspace: !!p.in_workspace,
+          filesEnabled: !!p.files_enabled,
+          storageUsedBytes: p.storage_used_bytes ?? 0,
+          storageLimitBytes: p.storage_limit_bytes ?? 0,
         })
+        break
+      }
+
+      case 'skill.result': {
+        const bucket = this.skillResults.get(frame.payload.ack_id)
+        if (bucket) bucket.push(frame.payload.data ?? {})
         break
       }
 
@@ -2246,4 +2467,20 @@ function wireConnectors(
   const off = clean(connectors?.off)
   const use = clean(connectors?.use)
   return off.length || use.length ? { off, use } : undefined
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const step = 0x8000
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step))
+  }
+  return btoa(binary)
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  const binary = atob(text)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out
 }
